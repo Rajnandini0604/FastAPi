@@ -1,0 +1,126 @@
+from fastapi import FastAPI, Depends
+from sqlalchemy.orm import Session
+
+import models, schemas, crud
+from auth_middleware import auth_middleware
+from database import engine, SessionLocal, Base
+
+app = FastAPI()
+
+
+app.middleware("http")(auth_middleware)
+
+
+Base.metadata.create_all(bind=engine)
+
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@app.post("/authors/")
+def create_author(author: schemas.AuthorCreate, db: Session = Depends(get_db)):
+    new_author = models.Author(**author.dict())
+    db.add(new_author)
+    db.commit()
+    db.refresh(new_author)
+    return new_author
+
+
+@app.get("/authors/")
+def read_authors(db: Session = Depends(get_db)):
+    return crud.get_authors(db)
+
+@app.put("/authors/{author_id}")
+def update_author(author_id: int, author: schemas.AuthorCreate, db: Session = Depends(get_db)):
+    return crud.update_author(db, author_id, author)
+
+@app.delete("/authors/{author_id}")
+def delete_author(author_id: int, db: Session = Depends(get_db)):
+    return crud.delete_author(db, author_id)
+
+
+@app.post("/categories/")
+def create_category(category: schemas.CategoryCreate, db: Session = Depends(get_db)):
+    return crud.create_category(db, category)
+
+@app.get("/categories/")
+def read_categories(db: Session = Depends(get_db)):
+    return crud.get_categories(db)
+
+
+
+@app.post("/books/")
+def create_book(book: schemas.BookCreate, db: Session = Depends(get_db)):
+    return crud.create_book(db, book)
+
+@app.get("/books/")
+def read_books(db: Session = Depends(get_db)):
+    return crud.get_books(db)
+
+@app.put("/books/{book_id}")
+def update_book(book_id: int, book: schemas.BookCreate, db: Session = Depends(get_db)):
+    return crud.update_book(db, book_id, book)
+
+@app.delete("/books/{book_id}")
+def delete_book(book_id: int, db: Session = Depends(get_db)):
+    return crud.delete_book(db, book_id)
+
+
+
+@app.get("/books/filter/")
+def filter_books(
+    author_id: int = None,
+    category_id: int = None,
+    year: int = None,
+    limit: int = 10,
+    db: Session = Depends(get_db)
+):
+    return crud.get_books_filtered(db, author_id, category_id, year, limit)
+
+
+
+@app.get("/stats/total-books")
+def total_books(db: Session = Depends(get_db)):
+    return crud.get_total_books(db)
+
+@app.get("/stats/average-year")
+def average_year(db: Session = Depends(get_db)):
+    return crud.get_average_year(db)
+
+@app.get("/stats/author-range/{author_id}")
+def author_range(author_id: int, db: Session = Depends(get_db)):
+    return crud.get_author_book_range(db, author_id)
+
+@app.get("/stats/first-n-books")
+def first_n_books(n: int, db: Session = Depends(get_db)):
+    return crud.get_first_n_books(db, n)
+
+@app.get("/stats/category-year-check/{category_id}")
+def category_year_check(category_id: int, db: Session = Depends(get_db)):
+    return crud.check_category_years(db, category_id)
+
+@app.get("/stats/author-has-books/{author_id}")
+def author_has_books(author_id: int, db: Session = Depends(get_db)):
+    return crud.has_books_by_author(db, author_id)
+
+@app.get("/stats/category-has-books/{category_id}")
+def category_has_books(category_id: int, db: Session = Depends(get_db)):
+    return crud.has_books_by_category(db, category_id)
+
+@app.get("/stats/books-per-author")
+def books_per_author(db: Session = Depends(get_db)):
+    return crud.books_per_author(db)
+
+@app.get("/stats/books-per-category")
+def books_per_category(db: Session = Depends(get_db)):
+    return crud.books_per_category(db)
+
+@app.get("/stats/authors-with-books")
+def authors_with_books(db: Session = Depends(get_db)):
+    return crud.authors_with_books(db)
